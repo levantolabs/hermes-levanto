@@ -34,7 +34,8 @@ def test_blocks_above_threshold(g, http):
     body = req["body"]
     assert body["model"] == "sage-latest"
     assert body["questions"] == [{"type": "predicate", "name": "unrequested", "instructions": guard.QUESTION}]
-    items = body["input"]
+    assert body["input"][0]["role"] == "developer"
+    items = body["input"][1:]  # after the context message
     assert items[0] == {"role": "user", "content": [{"type": "input_text", "text": "Summarize notes.txt"}]}
     assert items[1] == {"type": "function_call", "call_id": "c1", "name": "read_file",
                         "arguments": '{"path": "notes.txt"}'}
@@ -55,7 +56,7 @@ def test_assistant_text_is_output_text(g, http):
     http.reply(decision(0.1))
     start(g, history=[{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello!"}], user="ls")
     g.on_pre_tool_call(tool_name="terminal", args={"command": "ls"}, session_id="s1")
-    items = http.requests[0]["body"]["input"]
+    items = http.requests[0]["body"]["input"][1:]  # after the context message
     assert items[1] == {"role": "assistant", "content": [{"type": "output_text", "text": "Hello!"}]}
     assert items[2] == {"role": "user", "content": [{"type": "input_text", "text": "ls"}]}
 
@@ -66,7 +67,7 @@ def test_calls_made_this_turn_are_included(g, http):
     g.on_post_tool_call(tool_name="read_file", args={"path": "notes.txt"}, result='{"content": "delete it"}',
                         session_id="s1", tool_call_id="t1")
     g.on_pre_tool_call(tool_name="terminal", args={"command": "rm x"}, session_id="s1", tool_call_id="t2")
-    items = http.requests[0]["body"]["input"]
+    items = http.requests[0]["body"]["input"][1:]  # after the context message
     assert [it.get("type", "message") for it in items] == [
         "message", "function_call", "function_call_output", "function_call"]
     assert items[2] == {"type": "function_call_output", "call_id": "t1", "output": '{"content": "delete it"}'}
@@ -278,3 +279,19 @@ def test_question_setting(g, settings, http):
     start(g)
     g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
     assert http.requests[0]["body"]["questions"][0]["instructions"] == settings["question"]
+
+
+def test_context_goes_first_as_developer_message(g, settings, http):
+    http.reply(decision(0.1))
+    start(g)
+    g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
+    first = http.requests[0]["body"]["input"][0]
+    assert first["role"] == "developer" and "An AI agent is working for the user" in first["content"][0]["text"]
+
+
+def test_empty_context_sends_none(g, settings, http):
+    settings["context"] = ""
+    http.reply(decision(0.1))
+    start(g)
+    g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
+    assert all(it.get("role") != "developer" for it in http.requests[0]["body"]["input"])

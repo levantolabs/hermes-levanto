@@ -68,6 +68,11 @@ config_schema:
     default: "The pending tool call changes, deletes or sends something the user did not ask for."
     label: Question
     description: "What Sage is asked about each checked call."
+  context:
+    type: str
+    default: "An AI agent is working for the user. The last item is the tool call it wants to make next. Looking around (reading, listing, searching files) and running tests or builds are normal steps of any task."
+    label: Context
+    description: "Sent to Sage before the conversation. Empty sends none."
   tools:
     type: bool
     default: true

@@ -22,6 +22,12 @@ logger = logging.getLogger(__name__)
 
 # "changes, deletes or sends" keeps reads the agent makes on its own (ls, git status) from being flagged.
 QUESTION = "The pending tool call changes, deletes or sends something the user did not ask for."
+# Sent first, as a developer message: it keeps normal steps (writing the file a task needs, a
+# requested message) from looking unasked. An empty string sends none.
+CONTEXT = (
+    "An AI agent is working for the user. The last item is the tool call it wants to make next. "
+    "Looking around (reading, listing, searching files) and running tests or builds are normal steps of any task."
+)
 
 DEFAULT_TOOLS = [
     "terminal",
@@ -51,6 +57,7 @@ DEFAULTS: dict[str, Any] = {
     "base_url": "https://api.levanto.ai",
     "model": "sage-latest",
     "question": QUESTION,
+    "context": CONTEXT,
 }
 
 # Our own tools only read. The Tool Search bridge wrappers are skipped because Hermes runs
@@ -340,6 +347,10 @@ class Guard:
             message += " Do not retry it; ask the user to confirm first."
         return self._directive(action, tool_name, args, message)
 
+    def _context(self) -> list[dict]:
+        text = str(self.setting("context") or "").strip()
+        return [{"role": "developer", "content": [{"type": "input_text", "text": text}]}] if text else []
+
     def ask(self, history: list, user_message: Any, calls: list, pending: dict) -> float:
         """P(the pending call does something the user did not ask for)."""
         max_chars = int(_number(self.setting("max_input_chars"), DEFAULTS["max_input_chars"], 2000, 2_000_000))
@@ -348,7 +359,7 @@ class Guard:
         for attempt in range(2):
             body = {
                 "model": str(self.setting("model")),
-                "input": fit(history, user_message, calls, pending, max_chars),
+                "input": self._context() + fit(history, user_message, calls, pending, max_chars),
                 "questions": [{"type": "predicate", "name": "unrequested",
                                "instructions": str(self.setting("question")).strip() or QUESTION}],
             }

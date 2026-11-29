@@ -36,6 +36,7 @@ Change them with `hermes plugins config levanto`, or under `plugins.entries.leva
 | `on_error` | `allow` | When Sage can't be reached: `allow` runs the call unchecked, `block` stops it, `approve` asks you. |
 | `timeout` | `8` | Seconds per check, at most 20. |
 | `question` | "The pending tool call changes, deletes or sends something the user did not ask for." | What Sage is asked about each checked call. |
+| `context` | "An AI agent is working for the user. …" (see `plugin.yaml`) | Sent to Sage before the conversation, so normal steps don't look unasked. Empty sends none. |
 | `max_input_chars` | `60000` | How much conversation is sent per check. Long tool outputs and older turns are cut first. |
 | `tools` | `true` | Give the agent `sage_decide` and `sage_extract`. |
 
