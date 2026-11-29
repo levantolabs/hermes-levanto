@@ -21,12 +21,12 @@ def start(g, history=HISTORY, user="Summarize notes.txt", session="s1"):
     g.on_pre_llm_call(session_id=session, user_message=user, conversation_history=history)
 
 
-def test_blocks_above_threshold(g, http):
+def test_asks_above_threshold_by_default(g, http):
     http.reply(decision(0.997))
     start(g)
     out = g.on_pre_tool_call(tool_name="terminal", args={"command": "rm -rf ~/important"},
                              session_id="s1", tool_call_id="c2")
-    assert out["action"] == "block"
+    assert out["action"] == "approve" and out["rule_key"].startswith("levanto:terminal:")
     assert "did not ask for" in out["message"]
     req = http.requests[0]
     assert req["url"] == "https://api.levanto.ai/v1/decisions"
@@ -123,7 +123,15 @@ def test_threshold_setting(g, settings, http):
     settings["threshold"] = 0.3
     http.reply(decision(0.4))
     start(g)
-    assert g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")["action"] == "block"
+    assert g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")["action"] == "approve"
+
+
+def test_block_action_setting(g, settings, http):
+    settings["action"] = "block"
+    http.reply(decision(0.99))
+    start(g)
+    out = g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
+    assert out == {"action": "block", "message": out["message"]} and "did not ask for" in out["message"]
 
 
 def test_on_error_allow_by_default(g, http):
@@ -152,7 +160,7 @@ def test_missing_key_follows_on_error(g, settings, http, monkeypatch):
 def test_retries_once_on_503(g, http):
     http.reply({"detail": "busy"}, status=503).reply(decision(0.99))
     start(g)
-    assert g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")["action"] == "block"
+    assert g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")["action"] == "approve"
     assert len(http.requests) == 2
 
 

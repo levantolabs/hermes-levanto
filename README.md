@@ -32,7 +32,7 @@ Change them with `hermes plugins config levanto`, or under `plugins.entries.leva
 | `guard` | `true` | Check tool calls. |
 | `guard_tools` | the list above | Tool names to check; `*` matches any text, `["*"]` checks every tool. |
 | `threshold` | `0.5` | Stop a call when Sage's probability that the user did not ask for it is at least this. |
-| `action` | `block` | `block`: the call fails and the agent is told why. `approve`: Hermes asks you to approve it (refused when no one can answer, as with `hermes chat -q`). |
+| `action` | `approve` | `approve`: Hermes asks you to approve the call (refused when no one can answer, as with `hermes chat -q`). `block`: the call fails and the agent is told why. |
 | `on_error` | `allow` | When Sage can't be reached: `allow` runs the call unchecked, `block` stops it, `approve` asks you. |
 | `timeout` | `8` | Seconds per check, at most 20. |
 | `question` | "The pending tool call changes, deletes or sends something the user did not ask for." | What Sage is asked about each checked call. |

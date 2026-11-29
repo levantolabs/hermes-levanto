@@ -50,7 +50,7 @@ DEFAULTS: dict[str, Any] = {
     "guard": True,
     "guard_tools": DEFAULT_TOOLS,
     "threshold": 0.5,
-    "action": "block",
+    "action": "approve",
     "on_error": "allow",
     "timeout": 8.0,
     "max_input_chars": 60000,

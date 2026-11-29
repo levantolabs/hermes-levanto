@@ -44,7 +44,7 @@ config_schema:
   action:
     type: str
     choices: [block, approve]
-    default: block
+    default: approve
     label: When a call is flagged
     description: "block: the call fails and the agent is told why. approve: Hermes asks you to approve it."
   on_error:
