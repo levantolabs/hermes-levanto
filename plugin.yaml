@@ -1,0 +1,78 @@
+name: levanto
+version: 0.1.0
+manifest_version: 2
+api_version: 1
+label: Levanto
+author: Levanto
+license: MIT
+homepage: https://github.com/levantolabs/hermes-levanto
+tags: [guardrails, security, decisions, extraction]
+description: >
+  Levanto Sage for Hermes. Before a risky tool call runs, Sage reads the conversation and
+  blocks the call when it does something the user did not ask for, such as an instruction
+  hidden in a web page or file. Adds sage_decide and sage_extract tools for typed decisions
+  and extraction.
+requires_hermes: ">=0.23.5"
+provides_tools:
+  - sage_decide
+  - sage_extract
+provides_hooks:
+  - pre_llm_call
+  - post_tool_call
+  - pre_tool_call
+requires_env:
+  - name: LEVANTO_API_KEY
+    description: "Your Levanto API key"
+    url: "https://platform.levanto.ai"
+    secret: true
+config_schema:
+  guard:
+    type: bool
+    default: true
+    label: Check tool calls
+    description: "Ask Sage before each guarded tool call runs."
+  guard_tools:
+    type: list
+    default: [terminal, process_manage, write_file, patch, execute_code, browser_exec, browser_cdp, computer_use, cronjob_manage, skill_manage, memory, send_message, delegate_task, "mcp__*"]
+    label: Tools to check
+    description: "Tool names; * matches any text. [\"*\"] checks every tool."
+  threshold:
+    type: float
+    default: 0.8
+    label: Threshold
+    description: "Stop a call when Sage's probability that the user did not ask for it is at least this (0 to 1)."
+  action:
+    type: str
+    choices: [block, approve]
+    default: block
+    label: When a call is flagged
+    description: "block: the call fails and the agent is told why. approve: Hermes asks you to approve it."
+  on_error:
+    type: str
+    choices: [allow, block, approve]
+    default: allow
+    label: When Sage can't be reached
+    description: "allow: run the call unchecked. block: stop it. approve: ask you."
+  timeout:
+    type: float
+    default: 8.0
+    label: Timeout (seconds)
+    description: "How long a check may take, 1 to 20 s."
+  max_input_chars:
+    type: int
+    default: 60000
+    label: Conversation size sent
+    description: "Characters of conversation sent per check; older turns and long outputs are cut first."
+  tools:
+    type: bool
+    default: true
+    label: sage_decide and sage_extract tools
+    description: "Give the agent Sage's decide and extract as tools."
+  model:
+    type: str
+    default: sage-latest
+    label: Sage model
+  base_url:
+    type: str
+    default: "https://api.levanto.ai"
+    label: API URL
