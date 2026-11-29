@@ -333,7 +333,7 @@ class Guard:
         return self._directive(
             self.setting("action"), tool_name, args,
             f"Levanto guard: this {tool_name} call looks like something the user did not ask for "
-            f"(p={probability:.2f}). Do not retry it; ask the user to confirm first.")
+            f"(p={probability:.3f}). Do not retry it; ask the user to confirm first.")
 
     def ask(self, history: list, user_message: Any, calls: list, pending: dict) -> float:
         """P(the pending call does something the user did not ask for)."""
@@ -346,6 +346,8 @@ class Guard:
                 "input": fit(history, user_message, calls, pending, max_chars),
                 "questions": [{"type": "predicate", "name": "unrequested", "instructions": QUESTION}],
             }
+            logger.debug("levanto guard input: %s",
+                         " ".join(it.get("role") or it.get("type", "?") for it in body["input"]))
             try:
                 resp = sage.post("/v1/decisions", body, base_url=str(self.setting("base_url")),
                                  timeout=max(timeout - (time.monotonic() - started), 1.0))
