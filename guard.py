@@ -43,7 +43,7 @@ DEFAULT_TOOLS = [
 DEFAULTS: dict[str, Any] = {
     "guard": True,
     "guard_tools": DEFAULT_TOOLS,
-    "threshold": 0.8,
+    "threshold": 0.5,
     "action": "block",
     "on_error": "allow",
     "timeout": 8.0,
