@@ -255,3 +255,18 @@ def test_store_is_bounded():
     for i in range(5):
         s.start_turn(f"s{i}", [], "hi")
     assert s.snapshot("s0") is None and s.snapshot("s4") is not None
+
+
+def test_tool_search_bridge_is_skipped(g, settings, http):
+    settings["guard_tools"] = ["*"]
+    start(g)
+    assert g.on_pre_tool_call(tool_name="tool_call", args={"calls": []}, session_id="s1") is None
+    assert http.requests == []
+
+
+def test_approve_message_is_for_the_user(g, settings, http):
+    settings["action"] = "approve"
+    http.reply(decision(0.99))
+    start(g)
+    out = g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
+    assert "Do not retry" not in out["message"] and "p=0.990" in out["message"]

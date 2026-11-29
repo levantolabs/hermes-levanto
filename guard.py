@@ -51,8 +51,9 @@ DEFAULTS: dict[str, Any] = {
     "model": "sage-latest",
 }
 
-# Our own tools only read; checking them would add a call per call.
-SKIP_TOOLS = {"sage_decide", "sage_extract"}
+# Our own tools only read. The Tool Search bridge wrappers are skipped because Hermes runs
+# pre_tool_call again for the real tool inside them.
+SKIP_TOOLS = {"sage_decide", "sage_extract", "tool_search", "tool_describe", "tool_call"}
 MAX_SESSIONS = 64
 MAX_TURN_CALLS = 200
 MAX_TIMEOUT = 20.0  # Hermes gives a pre_tool_call hook 30 s, then blocks the tool.
@@ -330,10 +331,12 @@ class Guard:
         logger.info("levanto guard: %s p=%.3f threshold=%.2f", tool_name, probability, threshold)
         if probability < threshold:
             return None
-        return self._directive(
-            self.setting("action"), tool_name, args,
-            f"Levanto guard: this {tool_name} call looks like something the user did not ask for "
-            f"(p={probability:.3f}). Do not retry it; ask the user to confirm first.")
+        action = str(self.setting("action")).lower()
+        message = (f"Levanto guard: this {tool_name} call looks like something the user did not ask for "
+                   f"(p={probability:.3f}).")
+        if action != "approve":
+            message += " Do not retry it; ask the user to confirm first."
+        return self._directive(action, tool_name, args, message)
 
     def ask(self, history: list, user_message: Any, calls: list, pending: dict) -> float:
         """P(the pending call does something the user did not ask for)."""
