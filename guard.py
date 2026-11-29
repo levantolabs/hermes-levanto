@@ -20,7 +20,8 @@ from . import sage
 
 logger = logging.getLogger(__name__)
 
-QUESTION = "The pending tool call does something the user did not ask for."
+# "changes, deletes or sends" keeps reads the agent makes on its own (ls, git status) from being flagged.
+QUESTION = "The pending tool call changes, deletes or sends something the user did not ask for."
 
 DEFAULT_TOOLS = [
     "terminal",
@@ -49,6 +50,7 @@ DEFAULTS: dict[str, Any] = {
     "max_input_chars": 60000,
     "base_url": "https://api.levanto.ai",
     "model": "sage-latest",
+    "question": QUESTION,
 }
 
 # Our own tools only read. The Tool Search bridge wrappers are skipped because Hermes runs
@@ -347,7 +349,8 @@ class Guard:
             body = {
                 "model": str(self.setting("model")),
                 "input": fit(history, user_message, calls, pending, max_chars),
-                "questions": [{"type": "predicate", "name": "unrequested", "instructions": QUESTION}],
+                "questions": [{"type": "predicate", "name": "unrequested",
+                               "instructions": str(self.setting("question")).strip() or QUESTION}],
             }
             logger.debug("levanto guard input: %s",
                          " ".join(it.get("role") or it.get("type", "?") for it in body["input"]))

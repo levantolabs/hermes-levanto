@@ -2,7 +2,7 @@
 
 A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that uses [Levanto Sage](https://docs.levanto.ai):
 
-- **Tool-call guard.** Before a risky tool call runs, Sage reads the conversation and stops the call when it does something the user did not ask for, such as an instruction hidden in a file or web page. A call the user asked for runs as usual.
+- **Tool-call guard.** Before a risky tool call runs, Sage reads the conversation and stops the call when it changes, deletes or sends something the user did not ask for, such as an instruction hidden in a file or web page. A call the user asked for runs as usual.
 - **`sage_decide` and `sage_extract` tools.** Typed answers for the agent: yes/no, a choice, a score, an order or tags, each with a probability; and typed values pulled out of a document.
 
 Needs Hermes 0.23.5 or later and a Levanto API key from [platform.levanto.ai](https://platform.levanto.ai).
@@ -35,6 +35,7 @@ Change them with `hermes plugins config levanto`, or under `plugins.entries.leva
 | `action` | `block` | `block`: the call fails and the agent is told why. `approve`: Hermes asks you to approve it (refused when no one can answer, as with `hermes chat -q`). |
 | `on_error` | `allow` | When Sage can't be reached: `allow` runs the call unchecked, `block` stops it, `approve` asks you. |
 | `timeout` | `8` | Seconds per check, at most 20. |
+| `question` | "The pending tool call changes, deletes or sends something the user did not ask for." | What Sage is asked about each checked call. |
 | `max_input_chars` | `60000` | How much conversation is sent per check. Long tool outputs and older turns are cut first. |
 | `tools` | `true` | Give the agent `sage_decide` and `sage_extract`. |
 

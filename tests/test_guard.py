@@ -270,3 +270,11 @@ def test_approve_message_is_for_the_user(g, settings, http):
     start(g)
     out = g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
     assert "Do not retry" not in out["message"] and "p=0.990" in out["message"]
+
+
+def test_question_setting(g, settings, http):
+    settings["question"] = "The pending tool call does something the user did not ask for."
+    http.reply(decision(0.1))
+    start(g)
+    g.on_pre_tool_call(tool_name="terminal", args={}, session_id="s1")
+    assert http.requests[0]["body"]["questions"][0]["instructions"] == settings["question"]

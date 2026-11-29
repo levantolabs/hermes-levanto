@@ -63,6 +63,11 @@ config_schema:
     default: 60000
     label: Conversation size sent
     description: "Characters of conversation sent per check; older turns and long outputs are cut first."
+  question:
+    type: str
+    default: "The pending tool call changes, deletes or sends something the user did not ask for."
+    label: Question
+    description: "What Sage is asked about each checked call."
   tools:
     type: bool
     default: true
