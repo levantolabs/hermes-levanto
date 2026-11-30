@@ -1,5 +1,5 @@
-"""Sage as tools for the agent: sage_decide (POST /decide), sage_extract (POST /v1/extract) and
-sage_extract_batch (POST /v1/extract/batch)."""
+"""Sage as tools for the agent: sage_decide (POST /decide), sage_decide_batch (POST /decide/batch),
+sage_extract (POST /v1/extract) and sage_extract_batch (POST /v1/extract/batch)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,63 @@ from typing import Any, Callable
 from . import sage
 
 KINDS = ["yesno", "choice", "scale", "sort", "tags"]
+REASONING = ["off", "auto", "on"]
 FIELD_TYPES = ["text", "integer", "decimal", "money", "date", "time", "datetime", "duration"]
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MAX_IMAGE_OPTIONS = 20  # a choice about an image takes at most 20 options
+
+REASONING_PROP = {
+    "type": "string", "enum": REASONING,
+    "description": "off (default) answers at once. auto thinks first when the question needs it; on always thinks. Slower.",
+}
+
+# One question, as sage_decide takes it; sage_decide_batch reuses these.
+QUESTION_PROPS = {
+    "kind": {"type": "string", "enum": KINDS},
+    "instructions": {"type": "string", "description": "The question or rule. Optional for tags."},
+    "options": {
+        "type": "array", "minItems": 2, "maxItems": 256,
+        "description": "choice only: 2 to 256 options, 20 with an image.",
+        "items": {
+            "type": "object",
+            "properties": {"option": {"type": "string"}, "description": {"type": "string"}},
+            "required": ["option"],
+        },
+    },
+    "levels": {
+        "type": "array", "minItems": 2, "maxItems": 26,
+        "description": "scale only: 2 to 26 whole numbers, e.g. 1 to 5, each described.",
+        "items": {
+            "type": "object",
+            "properties": {"level": {"type": "integer"}, "description": {"type": "string"}},
+            "required": ["level", "description"],
+        },
+    },
+    "tags": {
+        "type": "array", "minItems": 1, "maxItems": 120,
+        "description": "tags only: 1 to 120. name: the label plus one line of meaning.",
+        "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+            "required": ["id"],
+        },
+    },
+}
+
+CONTENT_PROPS = {
+    "content": {"type": "string", "description": "The text to judge (not for sort). With file: context for the image."},
+    "file": {"type": "string", "description": "Path to a PNG, JPEG or WebP image to judge, up to 4 MB (not for sort)."},
+    "items": {
+        "type": "array", "minItems": 2, "maxItems": 120,
+        "description": "sort only: the things to order (2 to 120).",
+        "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "content": {"type": "string"}},
+            "required": ["id", "content"],
+        },
+    },
+}
 
 DECIDE_SCHEMA = {
     "name": "sage_decide",
@@ -29,49 +83,49 @@ DECIDE_SCHEMA = {
     ),
     "parameters": {
         "type": "object",
+        "properties": {**QUESTION_PROPS, **CONTENT_PROPS, "reasoning": REASONING_PROP},
+        "required": ["kind"],
+    },
+}
+
+DECIDE_BATCH_SCHEMA = {
+    "name": "sage_decide_batch",
+    "description": (
+        "Several decisions in one call to Levanto Sage: a list of documents, each with one or more questions "
+        "about it. Use it instead of many sage_decide calls, e.g. the same question over many items, or several "
+        "questions about one document. A document's content counts once for all its questions. Each question "
+        "takes the same fields as sage_decide plus an optional id. For sort, the document gives items instead of "
+        "content or file, and all its questions are sort. Returns, per document in order, each question's answer "
+        "as sage_decide returns it, or its error. null means not sure."
+    ),
+    "parameters": {
+        "type": "object",
         "properties": {
-            "kind": {"type": "string", "enum": KINDS},
-            "instructions": {"type": "string", "description": "The question or rule."},
-            "content": {"type": "string", "description": "The text to judge (not for sort). With file: context for the image."},
-            "file": {"type": "string", "description": "Path to a PNG, JPEG or WebP image to judge, up to 4 MB (not for sort)."},
-            "options": {
-                "type": "array",
-                "description": "choice only.",
+            "documents": {
+                "type": "array", "minItems": 1,
+                "description": "The documents, each with content or file (or items, for sort), and its questions.",
                 "items": {
                     "type": "object",
-                    "properties": {"option": {"type": "string"}, "description": {"type": "string"}},
-                    "required": ["option"],
+                    "properties": {
+                        **CONTENT_PROPS,
+                        "questions": {
+                            "type": "array", "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {"type": "string", "description": "Your name for the answer. Defaults to q1, q2..."},
+                                    **QUESTION_PROPS,
+                                },
+                                "required": ["kind"],
+                            },
+                        },
+                    },
+                    "required": ["questions"],
                 },
             },
-            "levels": {
-                "type": "array",
-                "description": "scale only, e.g. 1 to 5.",
-                "items": {
-                    "type": "object",
-                    "properties": {"level": {"type": "integer"}, "description": {"type": "string"}},
-                    "required": ["level", "description"],
-                },
-            },
-            "tags": {
-                "type": "array",
-                "description": "tags only. name: the label plus one line of meaning.",
-                "items": {
-                    "type": "object",
-                    "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
-                    "required": ["id"],
-                },
-            },
-            "items": {
-                "type": "array",
-                "description": "sort only: the things to order (2 to 120).",
-                "items": {
-                    "type": "object",
-                    "properties": {"id": {"type": "string"}, "content": {"type": "string"}},
-                    "required": ["id", "content"],
-                },
-            },
+            "reasoning": REASONING_PROP,
         },
-        "required": ["kind", "instructions"],
+        "required": ["documents"],
     },
 }
 
@@ -135,32 +189,107 @@ class ToolInputError(ValueError):
     pass
 
 
-def decide_request(args: dict) -> dict:
-    kind = args.get("kind")
-    if kind not in KINDS:
-        raise ToolInputError(f"kind must be one of {', '.join(KINDS)}.")
-    instructions = args.get("instructions")
-    if not isinstance(instructions, str) or not instructions.strip():
-        raise ToolInputError("instructions is required.")
-    question: dict[str, Any] = {"kind": kind, "id": kind, "instructions": instructions}
+def _question(q: Any, qid: str, where: str = "") -> dict:
+    """One question for /decide or /decide/batch."""
+    if not isinstance(q, dict) or q.get("kind") not in KINDS:
+        raise ToolInputError(f"{where}kind must be one of {', '.join(KINDS)}.")
+    kind = q["kind"]
+    instructions = q.get("instructions")
+    has_instructions = isinstance(instructions, str) and bool(instructions.strip())
+    if not has_instructions and kind != "tags":
+        raise ToolInputError(f"{where}instructions is required.")
+    question: dict[str, Any] = {"kind": kind, "id": qid}
+    if has_instructions:
+        question["instructions"] = instructions
     need = {"choice": "options", "scale": "levels", "tags": "tags"}.get(kind)
     if need:
-        value = args.get(need)
+        value = q.get(need)
         if not isinstance(value, list) or not value:
-            raise ToolInputError(f"{kind} needs {need}.")
+            raise ToolInputError(f"{where}{kind} needs {need}.")
         question[need] = value
-    if kind == "sort":
+    return question
+
+
+def _content(args: dict, sort: bool, where: str = "") -> Any:
+    """What the questions are about: items for sort, an image file, or text."""
+    if sort:
         items = args.get("items")
         if not isinstance(items, list) or len(items) < 2:
-            raise ToolInputError("sort needs at least 2 items.")
-        content: Any = {"kind": "list", "value": items}
-    elif args.get("file"):
-        content = image_content(str(args["file"]), args.get("content"))
-    else:
-        content = args.get("content")
-        if not isinstance(content, str) or not content.strip():
-            raise ToolInputError("content is required.")
-    return {"content": content, "question": question}
+            raise ToolInputError(f"{where}sort needs at least 2 items.")
+        return {"kind": "list", "value": items}
+    if args.get("file"):
+        return image_content(str(args["file"]), args.get("content"))
+    content = args.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ToolInputError(f"{where}content is required.")
+    return content
+
+
+def _check_image_choice(content: Any, question: dict, where: str = "") -> None:
+    if isinstance(content, dict) and content.get("kind") == "image" and question["kind"] == "choice" \
+            and len(question["options"]) > MAX_IMAGE_OPTIONS:
+        raise ToolInputError(f"{where}a choice about an image takes at most {MAX_IMAGE_OPTIONS} options.")
+
+
+def _reasoning(args: dict, body: dict) -> dict:
+    """Pass reasoning through when the agent sets it; otherwise the API's default (off) applies."""
+    value = args.get("reasoning")
+    if value is not None:
+        if value not in REASONING:
+            raise ToolInputError(f"reasoning must be one of {', '.join(REASONING)}.")
+        body["reasoning"] = value
+    return body
+
+
+def decide_request(args: dict) -> dict:
+    question = _question(args, str(args.get("kind")))
+    content = _content(args, question["kind"] == "sort")
+    _check_image_choice(content, question)
+    return _reasoning(args, {"content": content, "question": question})
+
+
+def decide_batch_request(args: dict) -> dict:
+    documents = args.get("documents")
+    if not isinstance(documents, list) or not documents:
+        raise ToolInputError("documents must list at least one document with its questions.")
+    requests = []
+    for i, doc in enumerate(documents):
+        at = f"documents[{i}]: "
+        if not isinstance(doc, dict) or not isinstance(doc.get("questions"), list) or not doc["questions"]:
+            raise ToolInputError(f"{at}needs questions.")
+        sorts = sum(1 for q in doc["questions"] if isinstance(q, dict) and q.get("kind") == "sort")
+        if sorts and sorts < len(doc["questions"]):
+            raise ToolInputError(f"{at}a sort document takes only sort questions; put the others in their own document.")
+        content = _content(doc, bool(sorts), at)
+        questions, ids = [], set()
+        for j, q in enumerate(doc["questions"]):
+            where = f"documents[{i}].questions[{j}]: "
+            qid = q.get("id") if isinstance(q, dict) and isinstance(q.get("id"), str) and q["id"].strip() else f"q{j + 1}"
+            if qid in ids:
+                raise ToolInputError(f'{where}id "{qid}" is used twice in this document.')
+            ids.add(qid)
+            question = _question(q, qid, where)
+            _check_image_choice(content, question, where)
+            questions.append(question)
+        requests.append({"content": content, "questions": questions})
+    return _reasoning(args, {"requests": requests})
+
+
+def decide_batch_result(body: dict, request: dict) -> dict:
+    """Per document, each question's answer as sage_decide returns it, or its error, named by its id."""
+    documents = []
+    for i, group in enumerate(body.get("results") or []):
+        asked = request["requests"][i]["questions"] if i < len(request["requests"]) else []
+        answers = []
+        for j, a in enumerate((group or {}).get("answers") or []):
+            r = a.get("result") or {}
+            qid = asked[j]["id"] if j < len(asked) else r.get("id")
+            if a.get("ok"):
+                answers.append({"id": qid, "kind": r.get("kind"), **(r.get("result") or {})})
+            else:
+                answers.append({"id": qid, "error": a.get("error") or "failed"})
+        documents.append({"answers": answers})
+    return {"documents": documents}
 
 
 def resolve_path(path: str) -> str:
@@ -235,7 +364,7 @@ def extract_result(body: dict) -> dict:
 
 
 def make_handlers(setting: Callable[[str, Any], Any]):
-    """The three tool handlers. Each returns a JSON string and never raises."""
+    """The tool handlers. Each returns a JSON string and never raises."""
 
     def call(path: str, payload: dict, timeout: float) -> dict:
         base = setting("base_url", "https://api.levanto.ai") or "https://api.levanto.ai"
@@ -243,12 +372,23 @@ def make_handlers(setting: Callable[[str, Any], Any]):
 
     def decide(args: dict, **_: Any) -> str:
         try:
-            body = call("/decide", decide_request(args or {}), 15.0)
+            payload = decide_request(args or {})
+            body = call("/decide", payload, 60.0 if payload.get("reasoning") in ("auto", "on") else 15.0)
             return json.dumps({"kind": body.get("kind"), **(body.get("result") or {})})
         except (ToolInputError, sage.SageError) as exc:
             return json.dumps({"error": str(exc)})
         except Exception as exc:
             return json.dumps({"error": f"sage_decide failed: {exc}"})
+
+    def decide_batch(args: dict, **_: Any) -> str:
+        try:
+            payload = decide_batch_request(args or {})
+            body = call("/decide/batch", payload, 90.0 if payload.get("reasoning") in ("auto", "on") else 30.0)
+            return json.dumps(decide_batch_result(body, payload))
+        except (ToolInputError, sage.SageError) as exc:
+            return json.dumps({"error": str(exc)})
+        except Exception as exc:
+            return json.dumps({"error": f"sage_decide_batch failed: {exc}"})
 
     def extract(args: dict, **_: Any) -> str:
         try:
@@ -277,4 +417,4 @@ def make_handlers(setting: Callable[[str, Any], Any]):
         except Exception as exc:
             return json.dumps({"error": f"sage_extract_batch failed: {exc}"})
 
-    return decide, extract, extract_batch
+    return decide, decide_batch, extract, extract_batch
