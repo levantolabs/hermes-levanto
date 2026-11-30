@@ -1,5 +1,5 @@
 name: levanto
-version: 0.1.0
+version: 0.2.0
 manifest_version: 2
 api_version: 1
 label: Levanto
@@ -10,12 +10,13 @@ tags: [guardrails, security, decisions, extraction]
 description: >
   Levanto Sage for Hermes. Before a risky tool call runs, Sage reads the conversation and
   blocks the call when it does something the user did not ask for, such as an instruction
-  hidden in a web page or file. Adds sage_decide and sage_extract tools for typed decisions
-  and extraction.
+  hidden in a web page or file. Adds sage_decide, sage_extract and sage_extract_batch tools for
+  typed decisions (text or images) and extraction.
 requires_hermes: ">=0.23.5"
 provides_tools:
   - sage_decide
   - sage_extract
+  - sage_extract_batch
 provides_hooks:
   - pre_llm_call
   - post_tool_call
@@ -76,8 +77,8 @@ config_schema:
   tools:
     type: bool
     default: true
-    label: sage_decide and sage_extract tools
-    description: "Give the agent Sage's decide and extract as tools."
+    label: Sage tools
+    description: "Give the agent sage_decide, sage_extract and sage_extract_batch."
   model:
     type: str
     default: sage-latest

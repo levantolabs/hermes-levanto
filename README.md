@@ -3,7 +3,7 @@
 A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that uses [Levanto Sage](https://docs.levanto.ai):
 
 - **Tool-call guard.** Before a risky tool call runs, Sage reads the conversation and asks you before a call that changes, deletes or sends something you did not ask for, such as an instruction hidden in a file or web page. A call the user asked for runs as usual.
-- **`sage_decide` and `sage_extract` tools.** Typed answers for the agent: yes/no, a choice, a score, an order or tags, each with a probability; and typed values pulled out of a document.
+- **`sage_decide`, `sage_extract` and `sage_extract_batch` tools.** Typed answers for the agent: yes/no, a choice, a score, an order or tags about text or an image, each with a probability; and typed values pulled out of one document or up to 64.
 
 Needs Hermes 0.23.5 or later and a Levanto API key from [platform.levanto.ai](https://platform.levanto.ai).
 
@@ -38,7 +38,7 @@ Change them with `hermes plugins config levanto`, or under `plugins.entries.leva
 | `question` | "The pending tool call changes, deletes or sends something the user did not ask for." | What Sage is asked about each checked call. |
 | `context` | "An AI agent is working for the user. …" (see `plugin.yaml`) | Sent to Sage before the conversation, so normal steps don't look unasked. Empty sends none. |
 | `max_input_chars` | `60000` | How much conversation is sent per check. Long tool outputs and older turns are cut first. |
-| `tools` | `true` | Give the agent `sage_decide` and `sage_extract`. |
+| `tools` | `true` | Give the agent `sage_decide`, `sage_extract` and `sage_extract_batch`. |
 
 ## Use Levanto's LLMs as the agent's model
 
@@ -59,7 +59,7 @@ model:
 
 ## What leaves your machine
 
-For each checked tool call, the plugin sends the conversation (your messages, the agent's replies, tool calls and their outputs, cut to `max_input_chars`; never the system prompt) and the pending call to `https://api.levanto.ai/v1/decisions`. `sage_decide` and `sage_extract` send what the agent passes them to `/decide` and `/v1/extract`. The key is read through Hermes's secret store and sent only over HTTPS. Nothing is stored on disk.
+For each checked tool call, the plugin sends the conversation (your messages, the agent's replies, tool calls and their outputs, cut to `max_input_chars`; never the system prompt) and the pending call to `https://api.levanto.ai/v1/decisions`. `sage_decide`, `sage_extract` and `sage_extract_batch` send what the agent passes them to `/decide`, `/v1/extract` and `/v1/extract/batch`; for an image, `sage_decide` reads the file the agent names and sends it. The key is read through Hermes's secret store and sent only over HTTPS. Nothing is stored on disk.
 
 ## Development
 

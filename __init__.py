@@ -14,7 +14,7 @@ def register(ctx) -> None:
     ctx.register_hook("post_tool_call", g.on_post_tool_call)
     ctx.register_hook("pre_tool_call", g.on_pre_tool_call)
 
-    decide, extract = tools.make_handlers(setting)
+    decide, extract, extract_batch = tools.make_handlers(setting)
 
     def tools_on() -> bool:
         return setting("tools", True) is not False
@@ -23,3 +23,5 @@ def register(ctx) -> None:
                       handler=decide, check_fn=tools_on, description="Typed decisions with Levanto Sage")
     ctx.register_tool(name="sage_extract", toolset="levanto", schema=tools.EXTRACT_SCHEMA,
                       handler=extract, check_fn=tools_on, description="Typed extraction with Levanto Sage")
+    ctx.register_tool(name="sage_extract_batch", toolset="levanto", schema=tools.EXTRACT_BATCH_SCHEMA,
+                      handler=extract_batch, check_fn=tools_on, description="Typed extraction from many documents with Levanto Sage")
