@@ -189,6 +189,40 @@ class ToolInputError(ValueError):
     pass
 
 
+TAG_SHAPE = {"name": "tags", "min": 1, "max": 120, "fields": {"id": True, "name": False},
+             "example": '{"id": "billing", "name": "billing: payments and refunds"}'}
+ITEM_SHAPE = {"name": "items", "min": 2, "max": 120, "fields": {"id": True, "content": True},
+              "example": '{"id": "a", "content": "the text to rank"}'}
+
+
+def _check_entries(entries: Any, shape: dict, where: str = "") -> None:
+    """Check a list of {id, ...} entries before Sage sees it, so a wrong shape gets a short error
+    naming the entry instead of the API's validation message. shape["fields"] maps each allowed
+    field to whether it is a required string."""
+    name, example, fields = shape["name"], shape["example"], shape["fields"]
+    if not isinstance(entries, list):
+        raise ToolInputError(f"{where}{name} must be a list of objects like {example}.")
+    if not shape["min"] <= len(entries) <= shape["max"]:
+        raise ToolInputError(f"{where}{name} takes {shape['min']} to {shape['max']} entries; got {len(entries)}.")
+    ids = set()
+    for i, e in enumerate(entries):
+        at = f"{where}{name}[{i}]"
+        if not isinstance(e, dict):
+            raise ToolInputError(f"{at} must be an object like {example}, not {json.dumps(e)[:60]}.")
+        for k in e:
+            if k not in fields:
+                raise ToolInputError(f'{at} has an unknown field "{k}"; use {" and ".join(fields)}.')
+        for k, required in fields.items():
+            v = e.get(k)
+            if required and not (isinstance(v, str) and v.strip()):
+                raise ToolInputError(f"{at}.{k} must be a non-empty string.")
+            if not required and v is not None and not isinstance(v, str):
+                raise ToolInputError(f"{at}.{k} must be a string.")
+        if e["id"] in ids:
+            raise ToolInputError(f'{at}: id "{e["id"]}" is used twice.')
+        ids.add(e["id"])
+
+
 def _question(q: Any, qid: str, where: str = "") -> dict:
     """One question for /decide or /decide/batch."""
     if not isinstance(q, dict) or q.get("kind") not in KINDS:
@@ -206,6 +240,8 @@ def _question(q: Any, qid: str, where: str = "") -> dict:
         value = q.get(need)
         if not isinstance(value, list) or not value:
             raise ToolInputError(f"{where}{kind} needs {need}.")
+        if need == "tags":
+            _check_entries(value, TAG_SHAPE, where)
         question[need] = value
     return question
 
@@ -213,10 +249,16 @@ def _question(q: Any, qid: str, where: str = "") -> dict:
 def _content(args: dict, sort: bool, where: str = "") -> Any:
     """What the questions are about: items for sort, an image file, or text."""
     if sort:
+        if args.get("content") is not None or args.get("file") is not None:
+            raise ToolInputError(f"{where}sort orders items: put the things to order in items and any context "
+                                 "in instructions, not in content or file.")
         items = args.get("items")
-        if not isinstance(items, list) or len(items) < 2:
+        if items is None or isinstance(items, list) and len(items) < 2:
             raise ToolInputError(f"{where}sort needs at least 2 items.")
+        _check_entries(items, ITEM_SHAPE, where)
         return {"kind": "list", "value": items}
+    if args.get("items") is not None:
+        raise ToolInputError(f"{where}items are for sort questions; give content or file for the others.")
     if args.get("file"):
         return image_content(str(args["file"]), args.get("content"))
     content = args.get("content")
