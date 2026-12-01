@@ -288,6 +288,69 @@ def test_decide_batch_input_errors(handlers, http, args, msg):
     assert http.requests == []
 
 
+SORT_Q = [{"kind": "sort", "instructions": "Most urgent first"}]
+TWO = [{"id": "a", "content": "typo"}, {"id": "b", "content": "outage"}]
+
+
+@pytest.mark.parametrize("doc, msg", [
+    ({"items": ["typo", "outage"], "questions": SORT_Q},
+     'documents[0]: items[0] must be an object like {"id": "a", "content": "the text to rank"}, not "typo".'),
+    ({"items": "typo, outage", "questions": SORT_Q}, "documents[0]: items must be a list of objects"),
+    ({"items": [{"id": "a", "content": "x"}, {"id": "b", "text": "y"}], "questions": SORT_Q},
+     'documents[0]: items[1] has an unknown field "text"; use id and content.'),
+    ({"items": [{"id": "a", "content": "x"}, {"id": "b", "content": " "}], "questions": SORT_Q},
+     "documents[0]: items[1].content must be a non-empty string."),
+    ({"items": [{"id": "a", "content": "x"}, {"id": 2, "content": "y"}], "questions": SORT_Q},
+     "documents[0]: items[1].id must be a non-empty string."),
+    ({"items": [{"id": "a", "content": "x"}, {"id": "a", "content": "y"}], "questions": SORT_Q},
+     'documents[0]: items[1]: id "a" is used twice.'),
+    ({"items": [{"id": str(i), "content": "x"} for i in range(121)], "questions": SORT_Q},
+     "documents[0]: items takes 2 to 120 entries; got 121."),
+    ({"items": TWO, "content": "context", "questions": SORT_Q}, "documents[0]: sort orders items"),
+    ({"content": "x", "items": TWO, "questions": [{"kind": "yesno", "instructions": "x"}]},
+     "documents[0]: items are for sort questions"),
+    ({"content": "x", "questions": [{"kind": "tags", "tags": ["billing"]}]},
+     'documents[0].questions[0]: tags[0] must be an object like {"id": "billing", "name": "billing: payments and refunds"}'),
+    ({"content": "x", "questions": [{"kind": "tags", "tags": [{"id": "a", "label": "A"}]}]},
+     'documents[0].questions[0]: tags[0] has an unknown field "label"; use id and name.'),
+    ({"content": "x", "questions": [{"kind": "tags", "tags": [{"id": "a", "name": 3}]}]},
+     "documents[0].questions[0]: tags[0].name must be a string."),
+    ({"content": "x", "questions": [{"kind": "tags", "tags": [{"id": "a"}, {"id": "a"}]}]},
+     'documents[0].questions[0]: tags[1]: id "a" is used twice.'),
+    ({"content": "x", "questions": [{"kind": "tags", "tags": [{"id": str(i)} for i in range(121)]}]},
+     "documents[0].questions[0]: tags takes 1 to 120 entries; got 121."),
+])
+def test_decide_batch_checks_items_and_tags_before_calling(handlers, http, doc, msg):
+    _, decide_batch, *_ = handlers
+    out = json.loads(decide_batch({"documents": [doc]}))
+    assert msg in out["error"], out
+    assert http.requests == []
+
+
+@pytest.mark.parametrize("args, msg", [
+    ({"kind": "sort", "instructions": "x", "items": ["a", "b"]}, "items[0] must be an object like"),
+    ({"kind": "sort", "instructions": "x", "items": [{"id": "a", "content": "x"}, {"id": "a", "content": "y"}]},
+     'items[1]: id "a" is used twice.'),
+    ({"kind": "sort", "instructions": "x", "content": "ctx", "items": TWO}, "sort orders items"),
+    ({"kind": "yesno", "instructions": "x", "content": "y", "items": TWO}, "items are for sort questions"),
+    ({"kind": "tags", "content": "y", "tags": ["a"]}, "tags[0] must be an object like"),
+    ({"kind": "tags", "content": "y", "tags": [{"id": "", "name": "A"}]}, "tags[0].id must be a non-empty string."),
+])
+def test_decide_checks_items_and_tags_before_calling(handlers, http, args, msg):
+    decide, *_ = handlers
+    out = json.loads(decide(args))
+    assert msg in out["error"], out
+    assert http.requests == []
+
+
+def test_version_is_the_same_everywhere():
+    import re
+    from pathlib import Path
+    from levanto_plugin import sage
+    manifest = (Path(tools.__file__).parent / "plugin.yaml").read_text()
+    assert re.search(r"^version: (\S+)$", manifest, re.M).group(1) == sage.VERSION == "0.2.1"
+
+
 def test_decide_batch_api_error(handlers, http):
     _, decide_batch, *_ = handlers
     http.reply({"detail": "too many"}, status=400)
