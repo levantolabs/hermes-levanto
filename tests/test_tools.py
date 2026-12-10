@@ -348,7 +348,7 @@ def test_version_is_the_same_everywhere():
     from pathlib import Path
     from levanto_plugin import sage
     manifest = (Path(tools.__file__).parent / "plugin.yaml").read_text()
-    assert re.search(r"^version: (\S+)$", manifest, re.M).group(1) == sage.VERSION == "0.2.1"
+    assert re.search(r"^version: (\S+)$", manifest, re.M).group(1) == sage.VERSION == "0.2.2"
 
 
 def test_decide_batch_api_error(handlers, http):

@@ -144,7 +144,7 @@ EXTRACT_SCHEMA = {
             "content": {"type": "string", "description": "The document text."},
             "fields": {
                 "type": "object",
-                "description": "Field name -> description, {type, definition}, or a one-item list. Up to 64.",
+                "description": "Field name -> description, {type, definition}, or a one-item list. Up to 256; past 64, the text is read and charged again for each further 64.",
                 "additionalProperties": {
                     "anyOf": [
                         {"type": "string"},

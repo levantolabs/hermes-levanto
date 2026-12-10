@@ -10,7 +10,7 @@ import urllib.request
 from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 KEY_ENV = "LEVANTO_API_KEY"
 RETRY_STATUS = {429, 502, 503}
 
